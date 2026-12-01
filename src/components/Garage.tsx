@@ -244,23 +244,31 @@ export default function Garage({ selected, onSelect }: { selected: number | null
   const wrap = useRef<HTMLDivElement>(null);
   return (
     <div ref={wrap} className="absolute inset-0">
-      <Canvas
-        shadows
-        dpr={[1, 1.75]}
-        camera={{ position: [0, 4, 14], fov: 42 }}
-        onPointerMissed={() => onSelect(null)}
-        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}
+      <ModelErrorBoundary
+        fallback={
+          <div className="grid h-full w-full place-items-center bg-background p-6 text-center text-sm text-muted-foreground">
+            3D preview unavailable in this browser. Scroll down to browse the collection.
+          </div>
+        }
       >
-        <Scene selected={selected} onSelect={(i) => onSelect(i)} />
-        <ModelErrorBoundary>
-          <Suspense fallback={null}>
-            {CARS.map((c) => (
-              <Preload key={c.id} url={c.model} />
-            ))}
-            <Ready onReady={() => wrap.current?.setAttribute("data-scene-ready", "true")} />
-          </Suspense>
-        </ModelErrorBoundary>
-      </Canvas>
+        <Canvas
+          shadows
+          dpr={[1, 1.75]}
+          camera={{ position: [0, 4, 14], fov: 42 }}
+          onPointerMissed={() => onSelect(null)}
+          gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}
+        >
+          <Scene selected={selected} onSelect={(i) => onSelect(i)} />
+          <ModelErrorBoundary>
+            <Suspense fallback={null}>
+              {CARS.map((c) => (
+                <Preload key={c.id} url={c.model} />
+              ))}
+              <Ready onReady={() => wrap.current?.setAttribute("data-scene-ready", "true")} />
+            </Suspense>
+          </ModelErrorBoundary>
+        </Canvas>
+      </ModelErrorBoundary>
     </div>
   );
 }
