@@ -1,4 +1,4 @@
-import { Component, Suspense, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { Component, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Environment, Lightformer, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
@@ -248,26 +248,103 @@ function Ready({ onReady }: { onReady: () => void }) {
   return null;
 }
 
+function detectWebGLMode(): "high" | "low" | "none" {
+  if (typeof document === "undefined") return "none";
+  try {
+    const cv = document.createElement("canvas");
+    if (cv.getContext("webgl2", { antialias: true, powerPreference: "default", failIfMajorPerformanceCaveat: false })) {
+      return "high";
+    }
+    const cv2 = document.createElement("canvas");
+    if (cv2.getContext("webgl2", { antialias: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: false })) {
+      return "low";
+    }
+  } catch {
+    return "none";
+  }
+  return "none";
+}
+
+function GarageFallback({ selected, onSelect }: { selected: number | null; onSelect: (i: number | null) => void }) {
+  return (
+    <div
+      className="absolute inset-0 flex items-center justify-center bg-gradient-to-b from-[#1a1613] via-[#14110f] to-[#0d0b0a] px-4 pb-28 pt-20"
+      onClick={() => onSelect(null)}
+    >
+      <div className="grid w-full max-w-5xl grid-cols-2 gap-3 sm:grid-cols-5 sm:gap-4">
+        {CARS.map((car, i) => {
+          const open = selected === i;
+          return (
+            <button
+              key={car.id}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelect(open ? null : i);
+              }}
+              className={`group relative flex h-44 flex-col justify-between overflow-hidden rounded-xl border p-3 text-left transition-all duration-300 sm:h-56 ${
+                open
+                  ? "border-primary bg-[#241c17] shadow-[0_0_30px_rgba(232,84,28,0.25)]"
+                  : "border-border bg-[#1d1a17] hover:border-primary/60"
+              }`}
+            >
+              <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                <span>Bay {String(i + 1).padStart(2, "0")}</span>
+                <span className={open ? "text-primary" : ""}>{open ? "Open" : car.type}</span>
+              </div>
+              <div className="relative my-2 flex flex-1 items-center justify-center overflow-hidden rounded-lg border border-white/5 bg-[#120f0d]">
+                <div
+                  className={`absolute inset-x-0 top-0 bg-gradient-to-b from-[#7a7670] via-[#5a5652] to-[#3c3936] transition-all duration-500 ${
+                    open ? "h-2" : "h-full"
+                  }`}
+                />
+                <div className="px-2 text-center">
+                  <div className="font-display text-lg leading-tight text-foreground sm:text-xl">{car.name}</div>
+                  <div className="mt-1 text-xs font-semibold text-primary">{car.price}</div>
+                </div>
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                <span>{car.scale}</span>
+                <span className="group-hover:text-primary">{open ? "Selected" : "Tap shutter →"}</span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export default function Garage({ selected, onSelect }: { selected: number | null; onSelect: (i: number | null) => void }) {
   const wrap = useRef<HTMLDivElement>(null);
+  const [webglMode, setWebglMode] = useState<"pending" | "high" | "low" | "none">("pending");
+
+  useEffect(() => {
+    setWebglMode(detectWebGLMode());
+  }, []);
+
+  if (webglMode === "pending") {
+    return <div ref={wrap} className="absolute inset-0" />;
+  }
+
+  if (webglMode === "none") {
+    return <GarageFallback selected={selected} onSelect={onSelect} />;
+  }
+
   return (
     <div ref={wrap} className="absolute inset-0">
-      <ModelErrorBoundary
-        fallback={(err) => (
-          <div className="grid h-full w-full place-items-center bg-background p-6 text-center text-sm text-muted-foreground">
-            <div>
-              <p>3D preview unavailable in this browser. Scroll down to browse the collection.</p>
-              {err?.message && <p className="mt-2 text-xs opacity-60">{err.message}</p>}
-            </div>
-          </div>
-        )}
-      >
+      <ModelErrorBoundary fallback={<GarageFallback selected={selected} onSelect={onSelect} />}>
         <Canvas
           shadows
-          dpr={[1, 1.75]}
+          dpr={webglMode === "high" ? [1, 1.75] : [1, 1.25]}
           camera={{ position: [0, 4, 14], fov: 42 }}
           onPointerMissed={() => onSelect(null)}
-          gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}
+          gl={{
+            antialias: webglMode === "high",
+            powerPreference: webglMode === "high" ? "default" : "low-power",
+            failIfMajorPerformanceCaveat: false,
+            toneMapping: THREE.ACESFilmicToneMapping,
+          }}
         >
           <Scene selected={selected} onSelect={(i) => onSelect(i)} />
           <ModelErrorBoundary>
