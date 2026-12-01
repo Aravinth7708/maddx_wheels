@@ -69,12 +69,17 @@ function useTextures() {
 }
 
 class ModelErrorBoundary extends Component<
-  { children: ReactNode; fallback?: ReactNode | ((error: Error | null) => ReactNode) },
+  { children: ReactNode; fallback?: ReactNode | ((error: Error | null) => ReactNode); resetKey?: string | number },
   { hasError: boolean; error: Error | null }
 > {
   override state: { hasError: boolean; error: Error | null } = { hasError: false, error: null };
   static getDerivedStateFromError(error: Error) {
     return { hasError: true, error };
+  }
+  override componentDidUpdate(prevProps: { resetKey?: string | number }) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, error: null });
+    }
   }
   override componentDidCatch(error: Error) {
     console.error("3D Garage error:", error);
@@ -248,29 +253,33 @@ function Ready({ onReady }: { onReady: () => void }) {
   return null;
 }
 
-function detectWebGLMode(): "high" | "low" | "none" {
-  if (typeof document === "undefined") return "none";
-  try {
-    const cv = document.createElement("canvas");
-    if (cv.getContext("webgl2", { antialias: true, powerPreference: "default", failIfMajorPerformanceCaveat: false })) {
-      return "high";
-    }
-    const cv2 = document.createElement("canvas");
-    if (cv2.getContext("webgl2", { antialias: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: false })) {
-      return "low";
-    }
-  } catch {
-    return "none";
-  }
-  return "none";
-}
-
-function GarageFallback({ selected, onSelect }: { selected: number | null; onSelect: (i: number | null) => void }) {
+function GarageFallback({
+  selected,
+  onSelect,
+  onRetry3D,
+}: {
+  selected: number | null;
+  onSelect: (i: number | null) => void;
+  onRetry3D: () => void;
+}) {
   return (
     <div
-      className="absolute inset-0 flex items-center justify-center bg-gradient-to-b from-[#1a1613] via-[#14110f] to-[#0d0b0a] px-4 pb-28 pt-20"
+      className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-[#1a1613] via-[#14110f] to-[#0d0b0a] px-4 pb-28 pt-20"
       onClick={() => onSelect(null)}
     >
+      <div className="mb-3 flex items-center gap-3 text-xs text-muted-foreground">
+        <span>WebGL 3D is disabled in this browser.</span>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onRetry3D();
+          }}
+          className="rounded-full border border-border px-3 py-1 text-foreground hover:border-primary"
+        >
+          Retry 3D
+        </button>
+      </div>
       <div className="grid w-full max-w-5xl grid-cols-2 gap-3 sm:grid-cols-5 sm:gap-4">
         {CARS.map((car, i) => {
           const open = selected === i;
@@ -315,33 +324,68 @@ function GarageFallback({ selected, onSelect }: { selected: number | null; onSel
   );
 }
 
+function Compat3DFallback({
+  selected,
+  onSelect,
+  onRetry3D,
+}: {
+  selected: number | null;
+  onSelect: (i: number | null) => void;
+  onRetry3D: () => void;
+}) {
+  const wrap = useRef<HTMLDivElement>(null);
+  return (
+    <ModelErrorBoundary fallback={<GarageFallback selected={selected} onSelect={onSelect} onRetry3D={onRetry3D} />}>
+      <Canvas
+        shadows={false}
+        dpr={1}
+        camera={{ position: [0, 4, 14], fov: 42 }}
+        onPointerMissed={() => onSelect(null)}
+        gl={{
+          antialias: false,
+          powerPreference: "low-power",
+          failIfMajorPerformanceCaveat: false,
+          toneMapping: THREE.ACESFilmicToneMapping,
+        }}
+      >
+        <Scene selected={selected} onSelect={(i) => onSelect(i)} />
+        <ModelErrorBoundary>
+          <Suspense fallback={null}>
+            {CARS.map((c) => (
+              <Preload key={c.id} url={c.model} />
+            ))}
+            <Ready onReady={() => wrap.current?.setAttribute("data-scene-ready", "true")} />
+          </Suspense>
+        </ModelErrorBoundary>
+      </Canvas>
+    </ModelErrorBoundary>
+  );
+}
+
 export default function Garage({ selected, onSelect }: { selected: number | null; onSelect: (i: number | null) => void }) {
   const wrap = useRef<HTMLDivElement>(null);
-  const [webglMode, setWebglMode] = useState<"pending" | "high" | "low" | "none">("pending");
-
-  useEffect(() => {
-    setWebglMode(detectWebGLMode());
-  }, []);
-
-  if (webglMode === "pending") {
-    return <div ref={wrap} className="absolute inset-0" />;
-  }
-
-  if (webglMode === "none") {
-    return <GarageFallback selected={selected} onSelect={onSelect} />;
-  }
+  const [attempt, setAttempt] = useState(0);
 
   return (
     <div ref={wrap} className="absolute inset-0">
-      <ModelErrorBoundary fallback={<GarageFallback selected={selected} onSelect={onSelect} />}>
+      <ModelErrorBoundary
+        resetKey={attempt}
+        fallback={
+          <Compat3DFallback
+            selected={selected}
+            onSelect={onSelect}
+            onRetry3D={() => setAttempt((a) => a + 1)}
+          />
+        }
+      >
         <Canvas
           shadows
-          dpr={webglMode === "high" ? [1, 1.75] : [1, 1.25]}
+          dpr={[1, 1.75]}
           camera={{ position: [0, 4, 14], fov: 42 }}
           onPointerMissed={() => onSelect(null)}
           gl={{
-            antialias: webglMode === "high",
-            powerPreference: webglMode === "high" ? "default" : "low-power",
+            antialias: true,
+            powerPreference: "default",
             failIfMajorPerformanceCaveat: false,
             toneMapping: THREE.ACESFilmicToneMapping,
           }}
