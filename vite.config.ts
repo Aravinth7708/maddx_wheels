@@ -6,6 +6,9 @@ import tailwindcss from "@tailwindcss/vite";
 import tsConfigPaths from "vite-tsconfig-paths";
 
 export default defineConfig({
+  resolve: {
+    dedupe: ["react", "react-dom", "three", "@react-three/fiber", "@react-three/drei"],
+  },
   plugins: [
     tsConfigPaths({
       projects: ["./tsconfig.json"],

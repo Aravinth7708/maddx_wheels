@@ -68,13 +68,21 @@ function useTextures() {
   }, []);
 }
 
-class ModelErrorBoundary extends Component<{ children: ReactNode; fallback?: ReactNode }, { hasError: boolean }> {
-  override state = { hasError: false };
-  static getDerivedStateFromError() {
-    return { hasError: true };
+class ModelErrorBoundary extends Component<
+  { children: ReactNode; fallback?: ReactNode | ((error: Error | null) => ReactNode) },
+  { hasError: boolean; error: Error | null }
+> {
+  override state: { hasError: boolean; error: Error | null } = { hasError: false, error: null };
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error };
+  }
+  override componentDidCatch(error: Error) {
+    console.error("3D Garage error:", error);
   }
   override render() {
-    return this.state.hasError ? (this.props.fallback ?? null) : this.props.children;
+    if (!this.state.hasError) return this.props.children;
+    const fb = this.props.fallback;
+    return typeof fb === "function" ? fb(this.state.error) : (fb ?? null);
   }
 }
 
@@ -245,11 +253,14 @@ export default function Garage({ selected, onSelect }: { selected: number | null
   return (
     <div ref={wrap} className="absolute inset-0">
       <ModelErrorBoundary
-        fallback={
+        fallback={(err) => (
           <div className="grid h-full w-full place-items-center bg-background p-6 text-center text-sm text-muted-foreground">
-            3D preview unavailable in this browser. Scroll down to browse the collection.
+            <div>
+              <p>3D preview unavailable in this browser. Scroll down to browse the collection.</p>
+              {err?.message && <p className="mt-2 text-xs opacity-60">{err.message}</p>}
+            </div>
           </div>
-        }
+        )}
       >
         <Canvas
           shadows
