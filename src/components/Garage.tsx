@@ -264,11 +264,11 @@ function GarageFallback({
 }) {
   return (
     <div
-      className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-[#1a1613] via-[#14110f] to-[#0d0b0a] px-4 pb-28 pt-20"
+      className="absolute inset-0 flex flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-[#1a1613] via-[#14110f] to-[#0d0b0a] px-4 pb-56 pt-20 sm:pb-64"
       onClick={() => onSelect(null)}
     >
-      <div className="mb-3 flex items-center gap-3 text-xs text-muted-foreground">
-        <span>WebGL 3D is disabled in this browser.</span>
+      <div className="mb-4 flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
+        <span>WebGL 3D is blocked by this browser.</span>
         <button
           type="button"
           onClick={(e) => {
@@ -280,45 +280,47 @@ function GarageFallback({
           Retry 3D
         </button>
       </div>
-      <div className="grid w-full max-w-5xl grid-cols-2 gap-3 sm:grid-cols-5 sm:gap-4">
-        {CARS.map((car, i) => {
-          const open = selected === i;
-          return (
-            <button
-              key={car.id}
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelect(open ? null : i);
-              }}
-              className={`group relative flex h-44 flex-col justify-between overflow-hidden rounded-xl border p-3 text-left transition-all duration-300 sm:h-56 ${
-                open
-                  ? "border-primary bg-[#241c17] shadow-[0_0_30px_rgba(232,84,28,0.25)]"
-                  : "border-border bg-[#1d1a17] hover:border-primary/60"
-              }`}
-            >
-              <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                <span>Bay {String(i + 1).padStart(2, "0")}</span>
-                <span className={open ? "text-primary" : ""}>{open ? "Open" : car.type}</span>
-              </div>
-              <div className="relative my-2 flex flex-1 items-center justify-center overflow-hidden rounded-lg border border-white/5 bg-[#120f0d]">
-                <div
-                  className={`absolute inset-x-0 top-0 bg-gradient-to-b from-[#7a7670] via-[#5a5652] to-[#3c3936] transition-all duration-500 ${
-                    open ? "h-2" : "h-full"
-                  }`}
-                />
-                <div className="px-2 text-center">
-                  <div className="font-display text-lg leading-tight text-foreground sm:text-xl">{car.name}</div>
-                  <div className="mt-1 text-xs font-semibold text-primary">{car.price}</div>
+      <div className="relative w-full max-w-5xl [perspective:1100px]">
+        <div className="grid grid-cols-2 gap-3 [transform:rotateX(10deg)] sm:grid-cols-5 sm:gap-4">
+          {CARS.map((car, i) => {
+            const open = selected === i;
+            return (
+              <button
+                key={car.id}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelect(open ? null : i);
+                }}
+                className={`group relative flex h-36 flex-col justify-between overflow-hidden rounded-xl border p-3 text-left transition-all duration-300 sm:h-48 ${
+                  open
+                    ? "-translate-y-2 scale-[1.03] border-primary bg-[#241c17] shadow-[0_18px_35px_rgba(232,84,28,0.28)]"
+                    : "border-border bg-[#1d1a17] shadow-[0_12px_24px_rgba(0,0,0,0.45)] hover:border-primary/60"
+                }`}
+              >
+                <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                  <span>Bay {String(i + 1).padStart(2, "0")}</span>
+                  <span className={open ? "text-primary" : ""}>{open ? "Open" : car.type}</span>
                 </div>
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                <span>{car.scale}</span>
-                <span className="group-hover:text-primary">{open ? "Selected" : "Tap shutter →"}</span>
-              </div>
-            </button>
-          );
-        })}
+                <div className="relative my-2 flex flex-1 items-center justify-center overflow-hidden rounded-lg border border-white/5 bg-[#120f0d] shadow-inner">
+                  <div
+                    className={`absolute inset-x-0 top-0 bg-[repeating-linear-gradient(to_bottom,#7a7670_0px,#7a7670_6px,#4d4a46_7px,#4d4a46_10px)] transition-all duration-500 ${
+                      open ? "h-2" : "h-full"
+                    }`}
+                  />
+                  <div className="px-2 text-center">
+                    <div className="font-display text-base leading-tight text-foreground sm:text-lg">{car.name}</div>
+                    <div className="mt-1 text-xs font-semibold text-primary">{car.price}</div>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>{car.scale}</span>
+                  <span className="group-hover:text-primary">{open ? "Selected" : "Tap shutter →"}</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
